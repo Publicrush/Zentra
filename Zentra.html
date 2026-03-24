@@ -1,0 +1,1029 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  MoreVertical, Sun, Moon, Heart, ThumbsDown, Star, Copy, X, 
+  Check, Menu, Home, Image as ImageIcon, Info, Phone, 
+  ChevronRight, Upload, Trash2, Edit2, Lock, Plus, Play, LogIn
+} from 'lucide-react';
+
+// --- INITIAL DEMO DATA ---
+const INITIAL_CATEGORIES = [
+  "Anime", "Realistic", "Cinematic", "Fantasy", "Sci-Fi", 
+  "Portrait", "Nature", "Architecture", "Vehicles", "Fashion"
+];
+
+const INITIAL_PROMPTS = [
+  {
+    id: "1",
+    name: "Cyberpunk Cityscape",
+    category: "Sci-Fi",
+    promptText: "A futuristic cyberpunk city at night, neon lights, flying cars, rain reflecting on the streets, 8k resolution, photorealistic, cinematic lighting --ar 16:9",
+    coverImage: "https://images.unsplash.com/photo-1605806616949-1e87b487cb2a?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1605806616949-1e87b487cb2a?auto=format&fit=crop&q=80&w=800"],
+    likes: 1240, dislikes: 12, rating: 4.8, ratingCount: 342, createdAt: Date.now() - 100000
+  },
+  {
+    id: "2",
+    name: "Ethereal Forest Spirit",
+    category: "Fantasy",
+    promptText: "A glowing ethereal spirit in a dark enchanted forest, magical glowing mushrooms, volumetric fog, fantasy concept art, trending on artstation",
+    coverImage: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=800"],
+    likes: 980, dislikes: 5, rating: 4.9, ratingCount: 210, createdAt: Date.now() - 500000
+  },
+  {
+    id: "3",
+    name: "Vintage Sports Car",
+    category: "Vehicles",
+    promptText: "A classic 1960s sports car driving on a coastal highway at sunset, warm golden hour lighting, cinematic film grain, highly detailed",
+    coverImage: "https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&q=80&w=800"],
+    likes: 856, dislikes: 20, rating: 4.5, ratingCount: 156, createdAt: Date.now() - 200000
+  },
+  {
+    id: "4",
+    name: "Modern Minimalist Villa",
+    category: "Architecture",
+    promptText: "Exterior of a modern minimalist concrete villa with large glass windows, infinity pool, lush tropical surroundings, architectural photography, daylight",
+    coverImage: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&q=80&w=800"],
+    likes: 1500, dislikes: 8, rating: 4.7, ratingCount: 420, createdAt: Date.now() - 800000
+  },
+  {
+    id: "5",
+    name: "Studio Portrait",
+    category: "Portrait",
+    promptText: "Close up portrait of a beautiful woman with freckles, dramatic studio lighting, dark background, 85mm lens, highly detailed skin texture",
+    coverImage: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=800"],
+    likes: 2100, dislikes: 45, rating: 4.6, ratingCount: 512, createdAt: Date.now() - 50000
+  },
+  {
+    id: "6",
+    name: "Misty Mountain Peaks",
+    category: "Nature",
+    promptText: "Drone shot of jagged mountain peaks piercing through thick morning fog, epic landscape, moody atmosphere, national geographic style",
+    coverImage: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=800",
+    images: ["https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=800"],
+    likes: 3200, dislikes: 10, rating: 4.9, ratingCount: 890, createdAt: Date.now() - 10000
+  }
+];
+
+const INITIAL_SITE_DATA = {
+  siteName: "Zentra",
+  aboutUs: "Zentra is a premium gallery of high-quality, curated AI prompts. We believe in minimal design and maximum creativity. Our collection is handpicked to ensure safe, stunning, and inspiring results for your AI generation needs.",
+  whyChooseUs: "Clean UI, thoroughly tested prompts, and a focus on visual luxury.",
+  socials: {
+    facebook: "https://facebook.com",
+    instagram: "https://instagram.com",
+    tiktok: "https://tiktok.com"
+  }
+};
+
+// --- UTILS ---
+const copyToClipboard = (text) => {
+  try {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textArea);
+    return true;
+  } catch (err) {
+    return false;
+  }
+};
+
+const resizeImage = (file) => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+        const max = 1200;
+
+        if (width > height && width > max) {
+          height *= max / width;
+          width = max;
+        } else if (height > max) {
+          width *= max / height;
+          height = max;
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+// --- MAIN APP COMPONENT ---
+export default function App() {
+  const [theme, setTheme] = useState('light');
+  const [page, setPage] = useState('home'); 
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [selectedPrompt, setSelectedPrompt] = useState(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  
+  // Data State
+  const [prompts, setPrompts] = useState([]);
+  const [siteData, setSiteData] = useState(INITIAL_SITE_DATA);
+  const [isAdminAuth, setIsAdminAuth] = useState(false);
+  const [adminPwd, setAdminPwd] = useState('');
+
+  // User Interaction State (Likes & Ratings tracking)
+  const [userInteractions, setUserInteractions] = useState({ likes: [], dislikes: [], ratings: {} });
+  const [hoveredStar, setHoveredStar] = useState(0);
+
+  // UI State
+  const [copyStatus, setCopyStatus] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Load Data
+  useEffect(() => {
+    const savedPrompts = localStorage.getItem('zentra_prompts');
+    const savedSiteData = localStorage.getItem('zentra_sitedata');
+    const savedTheme = localStorage.getItem('zentra_theme');
+    const savedInteractions = localStorage.getItem('zentra_interactions');
+
+    if (savedPrompts) setPrompts(JSON.parse(savedPrompts));
+    else {
+      setPrompts(INITIAL_PROMPTS);
+      localStorage.setItem('zentra_prompts', JSON.stringify(INITIAL_PROMPTS));
+    }
+
+    if (savedSiteData) setSiteData(JSON.parse(savedSiteData));
+    else localStorage.setItem('zentra_sitedata', JSON.stringify(INITIAL_SITE_DATA));
+
+    if (savedTheme) setTheme(savedTheme);
+
+    if (savedInteractions) setUserInteractions(JSON.parse(savedInteractions));
+
+    setTimeout(() => setLoading(false), 800); // Simulate loading
+  }, []);
+
+  // Save Data
+  const updatePrompts = (newPrompts) => {
+    setPrompts(newPrompts);
+    localStorage.setItem('zentra_prompts', JSON.stringify(newPrompts));
+  };
+
+  const updateSiteData = (newData) => {
+    setSiteData(newData);
+    localStorage.setItem('zentra_sitedata', JSON.stringify(newData));
+  };
+
+  const updateUserInteractions = (newInteractions) => {
+    setUserInteractions(newInteractions);
+    localStorage.setItem('zentra_interactions', JSON.stringify(newInteractions));
+  };
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    localStorage.setItem('zentra_theme', newTheme);
+  };
+
+  // Interactions
+  const handleCopy = (text) => {
+    if (copyToClipboard(text)) {
+      setCopyStatus(true);
+      setTimeout(() => setCopyStatus(false), 2000);
+    }
+  };
+
+  const handleToggleReaction = (id, type) => {
+    let { likes, dislikes, ratings } = { ...userInteractions };
+    let likeDelta = 0;
+    let dislikeDelta = 0;
+
+    if (type === 'like') {
+      if (likes.includes(id)) {
+        // Remove like
+        likes = likes.filter(pid => pid !== id);
+        likeDelta = -1;
+      } else {
+        // Add like
+        likes.push(id);
+        likeDelta = 1;
+        // Remove dislike if it exists
+        if (dislikes.includes(id)) {
+          dislikes = dislikes.filter(pid => pid !== id);
+          dislikeDelta = -1;
+        }
+      }
+    } else if (type === 'dislike') {
+      if (dislikes.includes(id)) {
+        // Remove dislike
+        dislikes = dislikes.filter(pid => pid !== id);
+        dislikeDelta = -1;
+      } else {
+        // Add dislike
+        dislikes.push(id);
+        dislikeDelta = 1;
+        // Remove like if it exists
+        if (likes.includes(id)) {
+          likes = likes.filter(pid => pid !== id);
+          likeDelta = -1;
+        }
+      }
+    }
+
+    updateUserInteractions({ likes, dislikes, ratings });
+
+    const newPrompts = prompts.map(p => {
+      if (p.id === id) {
+        return {
+          ...p,
+          likes: Math.max(0, p.likes + likeDelta),
+          dislikes: Math.max(0, p.dislikes + dislikeDelta)
+        };
+      }
+      return p;
+    });
+    
+    updatePrompts(newPrompts);
+    if (selectedPrompt && selectedPrompt.id === id) {
+      setSelectedPrompt(newPrompts.find(p => p.id === id));
+    }
+  };
+
+  const handleRate = (id, stars) => {
+    let { likes, dislikes, ratings } = { ...userInteractions };
+    const oldUserRating = ratings[id];
+    
+    // Update local user interaction
+    ratings[id] = stars;
+    updateUserInteractions({ likes, dislikes, ratings });
+
+    // Recalculate average rating for the prompt
+    const newPrompts = prompts.map(p => {
+      if (p.id === id) {
+        let newRatingCount = p.ratingCount;
+        let newRating = p.rating;
+
+        if (oldUserRating) {
+          // Change existing rating
+          const totalScore = (p.rating * p.ratingCount) - oldUserRating + stars;
+          newRating = totalScore / newRatingCount;
+        } else {
+          // New rating
+          newRatingCount += 1;
+          const totalScore = (p.rating * p.ratingCount) + stars;
+          newRating = totalScore / newRatingCount;
+        }
+
+        // Clamp values to prevent weird math
+        newRating = Math.max(1, Math.min(5, newRating));
+        
+        return { ...p, rating: newRating, ratingCount: newRatingCount };
+      }
+      return p;
+    });
+
+    updatePrompts(newPrompts);
+    if (selectedPrompt && selectedPrompt.id === id) {
+      setSelectedPrompt(newPrompts.find(p => p.id === id));
+    }
+  };
+
+  const handleAdminLogin = () => {
+    if (adminPwd === 'admin') {
+      setIsAdminAuth(true);
+      setPage('admin_dashboard');
+      setAdminPwd('');
+    } else {
+      alert('Incorrect Password');
+      setAdminPwd('');
+    }
+  };
+
+  const navigateTo = (newPage) => {
+    setPage(newPage);
+    setSelectedCategory(null);
+    setSelectedPrompt(null);
+    setIsMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (loading) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${theme === 'dark' ? 'bg-gray-950' : 'bg-gray-50'}`}>
+        <div className="animate-pulse flex flex-col items-center">
+          <div className="w-16 h-16 border-4 border-gray-300 border-t-gray-800 dark:border-gray-700 dark:border-t-gray-200 rounded-full animate-spin mb-4"></div>
+          <h1 className="text-2xl font-light tracking-widest text-gray-800 dark:text-gray-200">ZENTRA</h1>
+        </div>
+      </div>
+    );
+  }
+
+  // Derived Data
+  const sortedByPopularity = [...prompts].sort((a, b) => b.likes - a.likes);
+  const top10Prompts = sortedByPopularity.slice(0, 10);
+  const newlyAdded = [...prompts].sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
+
+  return (
+    <div className={`min-h-screen font-sans transition-colors duration-500 ${theme === 'dark' ? 'dark text-gray-100' : 'text-gray-900'}`}>
+      <style dangerouslySetInnerHTML={{__html: `
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap');
+        body { font-family: 'Outfit', sans-serif; overflow-x: hidden; }
+        .glass-panel {
+          background: ${theme === 'dark' ? 'rgba(20, 20, 20, 0.6)' : 'rgba(255, 255, 255, 0.6)'};
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid ${theme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(255, 255, 255, 0.4)'};
+          box-shadow: 0 8px 32px 0 ${theme === 'dark' ? 'rgba(0, 0, 0, 0.4)' : 'rgba(31, 38, 135, 0.07)'};
+        }
+        .glass-card {
+          background: ${theme === 'dark' ? 'rgba(30, 30, 30, 0.5)' : 'rgba(255, 255, 255, 0.7)'};
+          backdrop-filter: blur(8px);
+          border: 1px solid ${theme === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.5)'};
+          transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+          transform: translateY(-4px) scale(1.01);
+          box-shadow: 0 12px 40px 0 ${theme === 'dark' ? 'rgba(0, 0, 0, 0.6)' : 'rgba(31, 38, 135, 0.1)'};
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        .animate-slide-up { animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+      `}} />
+
+      {/* Dynamic Background */}
+      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none transition-all duration-1000 bg-gray-50 dark:bg-gray-950">
+        {selectedPrompt ? (
+          <img 
+            src={selectedPrompt.coverImage} 
+            alt="bg" 
+            className="w-full h-full object-cover blur-[120px] opacity-40 dark:opacity-30 transform scale-125 transition-all duration-1000"
+          />
+        ) : (
+          <div className="absolute inset-0 opacity-50 dark:opacity-20">
+            <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-blue-200 dark:bg-blue-900 mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] animate-blob"></div>
+            <div className="absolute top-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-purple-200 dark:bg-purple-900 mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] animate-blob animation-delay-2000"></div>
+            <div className="absolute bottom-[-20%] left-[20%] w-[60%] h-[60%] rounded-full bg-pink-200 dark:bg-pink-900 mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] animate-blob animation-delay-4000"></div>
+          </div>
+        )}
+      </div>
+
+      {/* Main Layout */}
+      <div className="relative z-10 flex flex-col min-h-screen max-w-[1600px] mx-auto">
+        
+        {/* Navigation Bar */}
+        <nav className="glass-panel sticky top-0 z-50 px-4 md:px-8 py-4 flex justify-between items-center m-2 md:m-4 rounded-2xl">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => setIsMenuOpen(true)}
+              className="p-2 rounded-full hover:bg-gray-200/50 dark:hover:bg-gray-700/50 transition-colors"
+            >
+              <MoreVertical size={24} />
+            </button>
+            <h1 
+              className="text-2xl font-semibold tracking-wide cursor-pointer flex items-center gap-2"
+              onClick={() => navigateTo('home')}
+            >
+              {siteData.siteName}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={toggleTheme}
+              className="p-2 rounded-full hover:bg-gray-200/50 dark:hover:bg-gray-700/50 transition-colors"
+            >
+              {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+            </button>
+          </div>
+        </nav>
+
+        {/* Side Drawer Menu */}
+        {isMenuOpen && (
+          <div className="fixed inset-0 z-[60] flex">
+            <div 
+              className="absolute inset-0 bg-black/20 dark:bg-black/50 backdrop-blur-sm animate-fade-in"
+              onClick={() => setIsMenuOpen(false)}
+            />
+            <div className="glass-panel w-72 h-full flex flex-col p-6 animate-slide-up relative z-10 border-l-0 rounded-none rounded-r-3xl">
+              <div className="flex justify-between items-center mb-10">
+                <h2 className="text-xl font-semibold tracking-widest">{siteData.siteName}</h2>
+                <button onClick={() => setIsMenuOpen(false)} className="p-2 rounded-full hover:bg-gray-200/50 dark:hover:bg-gray-700/50">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="flex flex-col gap-2">
+                {[
+                  { id: 'home', icon: Home, label: 'Home' },
+                  { id: 'category', icon: Menu, label: 'Categories' },
+                  { id: 'gallery', icon: ImageIcon, label: 'Gallery' },
+                  { id: 'about', icon: Info, label: 'About Us' },
+                  { id: 'contact', icon: Phone, label: 'Contact' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => navigateTo(item.id)}
+                    className={`flex items-center gap-4 p-4 rounded-xl transition-all ${page === item.id ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-lg' : 'hover:bg-gray-200/50 dark:hover:bg-gray-800/50'}`}
+                  >
+                    <item.icon size={20} />
+                    <span className="font-medium">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Main Content Area */}
+        <main className="flex-grow px-4 md:px-8 py-6 w-full animate-fade-in">
+          
+          {/* PROMPT DETAIL VIEW */}
+          {selectedPrompt ? (
+            <div className="animate-slide-up max-w-5xl mx-auto">
+              <button 
+                onClick={() => {
+                  setSelectedPrompt(null);
+                  setHoveredStar(0);
+                }}
+                className="mb-6 flex items-center gap-2 text-sm font-medium opacity-70 hover:opacity-100 transition-opacity"
+              >
+                <ChevronRight className="rotate-180" size={16} /> Back to browsing
+              </button>
+              
+              <div className="glass-panel rounded-3xl overflow-hidden shadow-2xl">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-8 p-4 md:p-8">
+                  {/* Image Gallery */}
+                  <div className="space-y-4">
+                    <div className="relative aspect-[4/5] md:aspect-square rounded-2xl overflow-hidden shadow-lg">
+                      <img 
+                        src={selectedPrompt.coverImage} 
+                        alt={selectedPrompt.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    {selectedPrompt.images && selectedPrompt.images.length > 1 && (
+                      <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2">
+                        {selectedPrompt.images.map((img, idx) => (
+                          <img 
+                            key={idx} src={img} alt="" 
+                            className="w-20 h-20 rounded-lg object-cover flex-shrink-0 border-2 border-transparent hover:border-gray-500 cursor-pointer transition-all"
+                            onClick={() => {
+                              const newPrompts = [...prompts];
+                              const pIdx = newPrompts.findIndex(p => p.id === selectedPrompt.id);
+                              newPrompts[pIdx].coverImage = img;
+                              setSelectedPrompt({...selectedPrompt, coverImage: img});
+                              updatePrompts(newPrompts);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Details */}
+                  <div className="flex flex-col justify-center py-6 md:py-0">
+                    <div className="inline-block px-3 py-1 rounded-full glass-card text-xs font-semibold uppercase tracking-wider mb-4 w-max">
+                      {selectedPrompt.category}
+                    </div>
+                    <h2 className="text-3xl md:text-4xl font-semibold mb-6 leading-tight">{selectedPrompt.name}</h2>
+                    
+                    <div className="flex items-center gap-6 mb-8">
+                      <div className="flex items-center gap-2">
+                        <Star className="text-yellow-500 fill-yellow-500" size={24} />
+                        <span className="text-xl font-bold">{selectedPrompt.rating.toFixed(1)}</span>
+                        <span className="text-sm opacity-60">({selectedPrompt.ratingCount})</span>
+                      </div>
+                      <div className="h-8 w-px bg-gray-300 dark:bg-gray-700"></div>
+                      <div className="flex items-center gap-4">
+                        <button 
+                          onClick={() => handleToggleReaction(selectedPrompt.id, 'like')} 
+                          className={`flex items-center gap-2 transition-colors group ${userInteractions.likes.includes(selectedPrompt.id) ? 'text-red-500' : 'hover:text-red-500'}`}
+                        >
+                          <Heart size={22} className={`group-active:scale-75 transition-transform ${userInteractions.likes.includes(selectedPrompt.id) ? 'fill-red-500' : ''}`} /> 
+                          <span className="font-medium">{selectedPrompt.likes}</span>
+                        </button>
+                        <button 
+                          onClick={() => handleToggleReaction(selectedPrompt.id, 'dislike')} 
+                          className={`flex items-center gap-2 transition-colors group ${userInteractions.dislikes.includes(selectedPrompt.id) ? 'text-blue-500' : 'hover:text-blue-500'}`}
+                        >
+                          <ThumbsDown size={22} className={`group-active:scale-75 transition-transform ${userInteractions.dislikes.includes(selectedPrompt.id) ? 'fill-blue-500' : ''}`} /> 
+                          <span className="font-medium">{selectedPrompt.dislikes}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="glass-card p-6 rounded-2xl mb-8 border border-gray-200 dark:border-gray-800">
+                      <div className="flex justify-between items-center mb-3">
+                        <h3 className="text-sm font-semibold uppercase tracking-widest opacity-60">
+                          {userInteractions.ratings[selectedPrompt.id] ? 'Your Rating' : 'Rate this prompt'}
+                        </h3>
+                        {userInteractions.ratings[selectedPrompt.id] && (
+                           <span className="text-xs font-medium text-yellow-500 bg-yellow-500/10 px-2 py-1 rounded-md">
+                             {userInteractions.ratings[selectedPrompt.id]} Stars
+                           </span>
+                        )}
+                      </div>
+                      
+                      <div className="flex gap-2" onMouseLeave={() => setHoveredStar(0)}>
+                        {[1,2,3,4,5].map(star => {
+                          // Determine if this star should be filled based on hover state OR the user's saved rating
+                          const activeRating = hoveredStar || userInteractions.ratings[selectedPrompt.id] || 0;
+                          const isFilled = star <= activeRating;
+
+                          return (
+                            <button 
+                              key={star} 
+                              onMouseEnter={() => setHoveredStar(star)}
+                              onClick={() => handleRate(selectedPrompt.id, star)} 
+                              className="hover:scale-110 transition-transform"
+                            >
+                              <Star 
+                                size={28} 
+                                className={`transition-colors ${isFilled ? 'text-yellow-500 fill-yellow-500' : 'text-gray-300 dark:text-gray-600'}`} 
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <button 
+                      onClick={() => handleCopy(selectedPrompt.promptText)}
+                      className={`w-full py-4 rounded-xl font-semibold text-lg flex items-center justify-center gap-3 transition-all duration-300 shadow-xl ${
+                        copyStatus 
+                          ? 'bg-green-500 text-white shadow-green-500/20' 
+                          : 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 hover:scale-[1.02]'
+                      }`}
+                    >
+                      {copyStatus ? <Check size={24} /> : <Copy size={24} />}
+                      {copyStatus ? 'Prompt Copied!' : 'Copy Prompt'}
+                    </button>
+                    <p className="text-center text-xs opacity-50 mt-4">The prompt text is hidden to protect our premium curation.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            
+            /* REGULAR PAGES */
+            <div className="animate-slide-up">
+              
+              {/* HOME PAGE */}
+              {page === 'home' && (
+                <div className="space-y-16">
+                  <header className="text-center py-12 md:py-20 space-y-6">
+                    <h1 className="text-5xl md:text-7xl font-semibold tracking-tight">Discover Premium <br/>AI Prompts</h1>
+                    <p className="text-lg md:text-xl opacity-70 max-w-2xl mx-auto font-light">Elevate your generations with our curated collection of high-quality prompts.</p>
+                  </header>
+
+                  <section>
+                    <div className="flex items-center justify-between mb-8">
+                      <h2 className="text-2xl md:text-3xl font-semibold flex items-center gap-3">
+                        <Star className="text-yellow-500 fill-yellow-500" /> Trending Top 10
+                      </h2>
+                      <button onClick={() => navigateTo('gallery')} className="text-sm font-medium flex items-center gap-1 opacity-70 hover:opacity-100">
+                        View All <ChevronRight size={16} />
+                      </button>
+                    </div>
+                    <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
+                      {top10Prompts.map(prompt => (
+                        <div key={prompt.id} onClick={() => setSelectedPrompt(prompt)} className="glass-card break-inside-avoid rounded-2xl overflow-hidden cursor-pointer group">
+                          <div className="relative">
+                            <img src={prompt.coverImage} alt={prompt.name} className="w-full h-auto object-cover" loading="lazy" />
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300"></div>
+                            <div className="absolute bottom-3 left-3 right-3 flex justify-between items-end opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                              <div className="glass-panel px-3 py-1.5 rounded-lg flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-white">
+                                <Heart size={14} className="text-red-500 fill-red-500" /> {prompt.likes}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4">
+                            <h3 className="font-semibold text-lg leading-tight mb-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{prompt.name}</h3>
+                            <p className="text-xs opacity-60 uppercase tracking-widest">{prompt.category}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section>
+                    <h2 className="text-2xl font-semibold mb-8 flex items-center gap-3">
+                      <Play className="text-blue-500 fill-blue-500" /> Newly Added
+                    </h2>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+                      {newlyAdded.map(prompt => (
+                        <div key={prompt.id} onClick={() => setSelectedPrompt(prompt)} className="glass-card rounded-xl overflow-hidden cursor-pointer hover:shadow-lg transition-all">
+                          <img src={prompt.coverImage} alt={prompt.name} className="w-full aspect-square object-cover" />
+                          <div className="p-3">
+                            <h3 className="font-medium text-sm truncate">{prompt.name}</h3>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {/* CATEGORY PAGE */}
+              {page === 'category' && (
+                <div className="max-w-6xl mx-auto">
+                  {!selectedCategory ? (
+                    <>
+                      <h2 className="text-4xl font-semibold mb-12 text-center">Browse Categories</h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {INITIAL_CATEGORIES.map(cat => {
+                          const catPrompts = prompts.filter(p => p.category === cat);
+                          const count = catPrompts.length;
+                          const bgImage = count > 0 ? catPrompts[0].coverImage : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=800&auto=format&fit=crop';
+                          return (
+                            <div 
+                              key={cat} 
+                              onClick={() => setSelectedCategory(cat)}
+                              className="glass-card rounded-3xl overflow-hidden cursor-pointer group h-48 relative"
+                            >
+                              <div className="absolute inset-0">
+                                <img src={bgImage} className="w-full h-full object-cover opacity-40 group-hover:opacity-60 group-hover:scale-110 transition-all duration-700" alt={cat} />
+                              </div>
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-6">
+                                <h3 className="text-2xl font-semibold text-white tracking-wide">{cat}</h3>
+                                <p className="text-white/70 text-sm">{count} Prompts</p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <button onClick={() => setSelectedCategory(null)} className="mb-8 flex items-center gap-2 text-sm font-medium opacity-70 hover:opacity-100 transition-opacity">
+                        <ChevronRight className="rotate-180" size={16} /> All Categories
+                      </button>
+                      <h2 className="text-4xl font-semibold mb-8">{selectedCategory} Prompts</h2>
+                      <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
+                        {prompts.filter(p => p.category === selectedCategory).map(prompt => (
+                          <div key={prompt.id} onClick={() => setSelectedPrompt(prompt)} className="glass-card break-inside-avoid rounded-2xl overflow-hidden cursor-pointer group">
+                             <img src={prompt.coverImage} alt={prompt.name} className="w-full h-auto object-cover" />
+                             <div className="p-4">
+                                <h3 className="font-semibold text-lg">{prompt.name}</h3>
+                                <div className="flex items-center gap-2 text-sm opacity-70 mt-2">
+                                  <Heart size={14} className={userInteractions.likes.includes(prompt.id) ? "fill-red-500 text-red-500" : ""} /> {prompt.likes}
+                                </div>
+                             </div>
+                          </div>
+                        ))}
+                        {prompts.filter(p => p.category === selectedCategory).length === 0 && (
+                          <div className="col-span-full py-20 text-center opacity-50">No prompts in this category yet.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* GALLERY PAGE */}
+              {page === 'gallery' && (
+                <div>
+                  <h2 className="text-4xl font-semibold mb-12 text-center">Complete Gallery</h2>
+                  <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
+                    {sortedByPopularity.map(prompt => (
+                      <div key={prompt.id} onClick={() => setSelectedPrompt(prompt)} className="glass-card break-inside-avoid rounded-2xl overflow-hidden cursor-pointer group">
+                          <img src={prompt.coverImage} alt={prompt.name} className="w-full h-auto object-cover" />
+                          <div className="p-4">
+                            <h3 className="font-semibold text-lg leading-tight">{prompt.name}</h3>
+                            <div className="flex justify-between items-center mt-3">
+                              <span className="text-xs opacity-60 uppercase">{prompt.category}</span>
+                              <div className="flex items-center gap-1 text-sm font-medium">
+                                <Heart size={14} className={userInteractions.likes.includes(prompt.id) ? "fill-red-500 text-red-500" : ""} /> {prompt.likes}
+                              </div>
+                            </div>
+                          </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ABOUT PAGE */}
+              {page === 'about' && (
+                <div className="max-w-3xl mx-auto py-12">
+                  <div className="glass-panel p-8 md:p-12 rounded-3xl space-y-10 shadow-xl">
+                    <div className="text-center space-y-4">
+                      <div className="w-20 h-20 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-2xl mx-auto flex items-center justify-center transform rotate-3">
+                        <Star size={40} className="fill-current" />
+                      </div>
+                      <h2 className="text-4xl font-semibold">About {siteData.siteName}</h2>
+                    </div>
+                    
+                    <div className="space-y-6 text-lg leading-relaxed opacity-80">
+                      <p>{siteData.aboutUs}</p>
+                      
+                      <h3 className="text-2xl font-semibold opacity-100 pt-6">Why Choose Us</h3>
+                      <p>{siteData.whyChooseUs}</p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8">
+                        {['Clean UI', 'Safe Content', 'High Quality'].map(trust => (
+                          <div key={trust} className="glass-card p-4 rounded-xl text-center font-medium flex flex-col items-center gap-2">
+                            <Check className="text-green-500" size={24} />
+                            {trust}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* CONTACT PAGE */}
+              {page === 'contact' && (
+                <div className="max-w-2xl mx-auto py-12 text-center">
+                  <h2 className="text-4xl font-semibold mb-6">Get in Touch</h2>
+                  <p className="opacity-70 text-lg mb-12">Connect with us on social media for the latest updates and featured prompts.</p>
+                  
+                  <div className="flex flex-col gap-4 max-w-sm mx-auto">
+                    {Object.entries(siteData.socials).map(([platform, url]) => (
+                      <a 
+                        key={platform} 
+                        href={url} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="glass-card p-4 rounded-2xl flex items-center justify-center gap-3 text-lg font-medium hover:bg-white/80 dark:hover:bg-black/80 transition-all capitalize"
+                      >
+                        {platform} <ChevronRight size={18} opacity={0.5}/>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ADMIN LOGIN */}
+              {page === 'admin_login' && (
+                <div className="max-w-md mx-auto py-20 animate-fade-in">
+                  <div className="glass-panel p-8 rounded-3xl shadow-2xl text-center space-y-6">
+                    <Lock size={48} className="mx-auto opacity-50" />
+                    <h2 className="text-2xl font-semibold">Admin Access</h2>
+                    <div className="space-y-4">
+                      <input 
+                        type="password" 
+                        value={adminPwd}
+                        onChange={(e) => setAdminPwd(e.target.value)}
+                        placeholder="Enter Password" 
+                        className="w-full bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10 p-4 rounded-xl outline-none focus:border-blue-500 transition-colors"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleAdminLogin();
+                        }}
+                      />
+                      <button 
+                        onClick={handleAdminLogin}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-xl font-semibold flex justify-center items-center gap-2 transition-colors shadow-lg shadow-blue-500/30"
+                      >
+                        <LogIn size={20} /> Login
+                      </button>
+                    </div>
+                    <p className="text-xs opacity-50">Hint: type_password</p>
+                  </div>
+                </div>
+              )}
+
+              {/* ADMIN DASHBOARD */}
+              {page === 'admin_dashboard' && isAdminAuth && (
+                <AdminDashboard 
+                  prompts={prompts} 
+                  updatePrompts={updatePrompts} 
+                  siteData={siteData} 
+                  updateSiteData={updateSiteData} 
+                  resizeImage={resizeImage}
+                />
+              )}
+
+            </div>
+          )}
+        </main>
+
+        {/* Footer */}
+        <footer className="mt-auto py-8 text-center opacity-60 text-sm">
+          <p onDoubleClick={() => !isAdminAuth && setPage('admin_login')} className="cursor-default select-none inline-block pb-2">
+             © {new Date().getFullYear()} {siteData.siteName}. All rights reserved.
+          </p>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+
+// --- ADMIN DASHBOARD COMPONENT ---
+function AdminDashboard({ prompts, updatePrompts, siteData, updateSiteData, resizeImage }) {
+  const [activeTab, setActiveTab] = useState('prompts');
+  const [editingPrompt, setEditingPrompt] = useState(null);
+  
+  // Prompt Form State
+  const [pName, setPName] = useState('');
+  const [pCat, setPCat] = useState(INITIAL_CATEGORIES[0]);
+  const [pText, setPText] = useState('');
+  const [pImages, setPImages] = useState([]); 
+  
+  // Settings Form State
+  const [sName, setSName] = useState(siteData.siteName);
+  const [sAbout, setSAbout] = useState(siteData.aboutUs);
+  const [sWhy, setSWhy] = useState(siteData.whyChooseUs);
+
+  const resetPromptForm = () => {
+    setEditingPrompt(null);
+    setPName('');
+    setPCat(INITIAL_CATEGORIES[0]);
+    setPText('');
+    setPImages([]);
+  };
+
+  const startEdit = (p) => {
+    setEditingPrompt(p.id);
+    setPName(p.name);
+    setPCat(p.category);
+    setPText(p.promptText);
+    setPImages(p.images);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleImageUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length > 0) {
+      try {
+        const base64Images = await Promise.all(files.map(f => resizeImage(f)));
+        setPImages(prev => [...prev, ...base64Images]);
+      } catch (err) {
+        alert("Error processing images. Files might be too large.");
+      }
+    }
+  };
+
+  const removeImage = (index) => {
+    setPImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const savePrompt = () => {
+    if (!pName || !pText || pImages.length === 0) {
+      alert("Please provide name, hidden prompt, and at least 1 image.");
+      return;
+    }
+
+    if (editingPrompt) {
+      const updated = prompts.map(p => {
+        if (p.id === editingPrompt) {
+          return { ...p, name: pName, category: pCat, promptText: pText, images: pImages, coverImage: pImages[0] };
+        }
+        return p;
+      });
+      updatePrompts(updated);
+    } else {
+      const newPrompt = {
+        id: Date.now().toString(),
+        name: pName,
+        category: pCat,
+        promptText: pText,
+        coverImage: pImages[0],
+        images: pImages,
+        likes: 0, dislikes: 0, rating: 5.0, ratingCount: 1, createdAt: Date.now()
+      };
+      updatePrompts([newPrompt, ...prompts]);
+    }
+    resetPromptForm();
+    alert("Saved Successfully!");
+  };
+
+  const deletePrompt = (id) => {
+    if(window.confirm("Delete this prompt forever?")) {
+      updatePrompts(prompts.filter(p => p.id !== id));
+    }
+  };
+
+  const saveSettings = () => {
+    updateSiteData({
+      ...siteData,
+      siteName: sName,
+      aboutUs: sAbout,
+      whyChooseUs: sWhy
+    });
+    alert("Settings Saved!");
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-8 animate-fade-in">
+      <div className="flex justify-between items-end border-b border-gray-300 dark:border-gray-700 pb-4">
+        <h2 className="text-3xl font-semibold">Admin Dashboard</h2>
+        <div className="flex gap-2">
+          <button onClick={() => setActiveTab('prompts')} className={`px-4 py-2 rounded-lg font-medium transition-colors ${activeTab === 'prompts' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'glass-card'}`}>Manage Prompts</button>
+          <button onClick={() => setActiveTab('settings')} className={`px-4 py-2 rounded-lg font-medium transition-colors ${activeTab === 'settings' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'glass-card'}`}>Site Settings</button>
+        </div>
+      </div>
+
+      {activeTab === 'prompts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          {/* Editor Form */}
+          <div className="lg:col-span-1 space-y-4 glass-panel p-6 rounded-3xl h-max sticky top-24">
+            <h3 className="text-xl font-semibold flex items-center gap-2">
+              {editingPrompt ? <><Edit2 size={20}/> Edit Prompt</> : <><Plus size={20}/> Add New Prompt</>}
+            </h3>
+            
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">Name</label>
+              <input value={pName} onChange={e=>setPName(e.target.value)} type="text" className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" placeholder="e.g. Neon Cyberpunk" />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">Category</label>
+              <select value={pCat} onChange={e=>setPCat(e.target.value)} className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 appearance-none">
+                {INITIAL_CATEGORIES.map(c => <option key={c} value={c} className="text-black">{c}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">Hidden Prompt Text</label>
+              <textarea value={pText} onChange={e=>setPText(e.target.value)} rows="4" className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 resize-none" placeholder="The exact text for the AI..."></textarea>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1 block mb-2">Images (Local Upload)</label>
+              <div className="grid grid-cols-3 gap-2 mb-2">
+                {pImages.map((img, idx) => (
+                  <div key={idx} className="relative aspect-square rounded-lg overflow-hidden group">
+                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <button onClick={() => removeImage(idx)} className="absolute inset-0 bg-red-500/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Trash2 className="text-white" size={20} />
+                    </button>
+                  </div>
+                ))}
+                <label className="aspect-square rounded-lg border-2 border-dashed border-gray-400 dark:border-gray-600 flex flex-col items-center justify-center cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors">
+                  <Upload size={24} className="opacity-50" />
+                  <span className="text-xs font-medium opacity-50 mt-1">Add</span>
+                  <input type="file" multiple accept="image/*" className="hidden" onChange={handleImageUpload} />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-4">
+              <button onClick={savePrompt} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-xl font-medium transition-colors shadow-lg shadow-blue-500/30">
+                {editingPrompt ? 'Update' : 'Publish'}
+              </button>
+              {editingPrompt && (
+                <button onClick={resetPromptForm} className="px-4 bg-gray-200 dark:bg-gray-800 py-3 rounded-xl font-medium transition-colors">
+                  Cancel
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Prompt List */}
+          <div className="lg:col-span-2 space-y-4">
+             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+               {prompts.map(p => (
+                 <div key={p.id} className="glass-card flex items-center p-3 rounded-2xl gap-4">
+                    <img src={p.coverImage} className="w-16 h-16 rounded-xl object-cover flex-shrink-0" alt=""/>
+                    <div className="flex-grow min-w-0">
+                      <h4 className="font-semibold truncate">{p.name}</h4>
+                      <p className="text-xs opacity-60">{p.category} • {p.likes} Likes</p>
+                    </div>
+                    <div className="flex gap-1">
+                      <button onClick={() => startEdit(p)} className="p-2 hover:bg-blue-100 dark:hover:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg transition-colors"><Edit2 size={16}/></button>
+                      <button onClick={() => deletePrompt(p.id)} className="p-2 hover:bg-red-100 dark:hover:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg transition-colors"><Trash2 size={16}/></button>
+                    </div>
+                 </div>
+               ))}
+             </div>
+          </div>
+
+        </div>
+      )}
+
+      {activeTab === 'settings' && (
+        <div className="glass-panel p-8 rounded-3xl max-w-2xl mx-auto space-y-6">
+           <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">Site Name</label>
+              <input value={sName} onChange={e=>setSName(e.target.value)} type="text" className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">About Us Content</label>
+              <textarea value={sAbout} onChange={e=>setSAbout(e.target.value)} rows="4" className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+            </div>
+            <div>
+              <label className="text-xs font-semibold uppercase opacity-60 ml-1">Why Choose Us Content</label>
+              <textarea value={sWhy} onChange={e=>setSWhy(e.target.value)} rows="3" className="w-full mt-1 bg-black/5 dark:bg-white/5 p-3 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
+            </div>
+            <button onClick={saveSettings} className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-xl font-semibold text-lg transition-colors shadow-lg shadow-blue-500/30">
+              Save Settings
+            </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
